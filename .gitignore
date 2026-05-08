@@ -1,0 +1,10 @@
+# Secret Keys
+.env
+firebase-key.json
+
+# Private College PDFs & Database
+nba_docs/
+nba_vector_db/
+
+# Python Cache
+__pycache__/

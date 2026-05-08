@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GMCP Master Admin Panel</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; margin: 0; padding: 40px 20px;}
+        .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 30px; }
+        .dashboard-card { background: white; padding: 30px 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border-top: 5px solid #2563eb;}
+        .card-search { border-top: 5px solid #10b981; } /* Green top border for search */
+        .header { margin-bottom: 25px; border-bottom: 1px solid #f3f4f6; padding-bottom: 15px;}
+        .header h2 { margin: 0; color: #1f2937; font-size: 24px; display: flex; align-items: center; gap: 10px;}
+        .header p { color: #6b7280; margin-top: 5px; font-size: 14px; }
+        
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; font-weight: 600; margin-bottom: 8px; color: #374151; font-size: 14px; }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; font-size: 14px; transition: 0.3s; }
+        .input-group input:focus { border-color: #3b82f6; outline: none; }
+        
+        .file-drop-area { border: 2px dashed #9ca3af; border-radius: 12px; padding: 25px; text-align: center; background: #f9fafb; cursor: pointer; transition: 0.3s; margin-bottom: 15px; }
+        .file-drop-area:hover { border-color: #3b82f6; background: #eff6ff; }
+        .file-drop-area input[type="file"] { display: none; }
+        .file-name-display { margin-top: 10px; font-weight: 600; color: #3b82f6; }
+        
+        .btn-action { background: #2563eb; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .btn-action:hover { background: #1d4ed8; }
+        .btn-search { background: #10b981; }
+        .btn-search:hover { background: #059669; }
+        
+        .status-box { text-align: center; margin-top: 15px; font-weight: 600; border-radius: 8px; padding: 10px; display: none; }
+        .success { background: #d1fae5; color: #065f46; }
+        .error { background: #fee2e2; color: #991b1b; }
+        .loading { background: #fef3c7; color: #92400e; }
+        
+        .tags-list { list-style: none; padding: 0; margin: 15px 0 0 0; display: none;}
+        .tags-list li { padding: 8px; border-bottom: 1px solid #e5e7eb; color: #4b5563; font-size: 13px; }
+        
+        #searchResult { margin-top: 20px; padding: 15px; background: #f3f4f6; border-radius: 8px; display: none; font-size: 15px; line-height: 1.5; color: #1f2937;}
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="dashboard-card">
+            <div class="header">
+                <h2>📁 Upload to Vault</h2>
+                <p>Securely add multiple PDFs to the college AI database.</p>
+            </div>
+            
+            <div class="input-group">
+                <label>Admin Passkey 🔑</label>
+                <input type="password" id="passkey" placeholder="Enter master password (e.g., gmcp_admin_2026)">
+            </div>
+            
+            <div class="input-group">
+                <label>Custom Notes 📝</label>
+                <input type="text" id="customNotes" placeholder="Any tags for these files?">
+            </div>
+
+            <div class="file-drop-area" onclick="document.getElementById('fileInput').click()">
+                <span style="font-size: 24px;">📂</span>
+                <p style="margin: 5px 0;">Click to select Multiple PDFs</p>
+                <input type="file" id="fileInput" accept=".pdf" multiple onchange="showFileName()">
+                <div id="fileNameDisplay" class="file-name-display"></div>
+            </div>
+
+            <button class="btn-action" id="uploadBtn" onclick="uploadBulkFiles()">🚀 Upload & Process</button>
+            <div id="uploadStatus" class="status-box"></div>
+            <ul class="tags-list" id="tagsList"></ul>
+        </div>
+
+        <div class="dashboard-card card-search">
+            <div class="header">
+                <h2>🔍 Search Vault</h2>
+                <p>Find and download confidential documents instantly.</p>
+            </div>
+
+            <div class="input-group">
+                <label>Authorized Mobile No. 📱</label>
+                <input type="text" id="adminPhone" placeholder="Enter VIP number (e.g., 9473000022)">
+            </div>
+            
+            <div class="input-group">
+                <label>What are you looking for? 🤖</label>
+                <input type="text" id="searchQuery" placeholder="e.g., Prayas 4.0 ka brochure nikal do">
+            </div>
+
+            <button class="btn-action btn-search" id="searchBtn" onclick="searchVault()">🔍 Search Database</button>
+            <div id="searchResult"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- UPLOAD LOGIC ---
+        function showFileName() {
+            let fileInput = document.getElementById("fileInput");
+            if (fileInput.files.length > 0) {
+                document.getElementById("fileNameDisplay").innerText = fileInput.files.length + " Files Selected 📁";
+            }
+        }
+
+        async function uploadBulkFiles() {
+            let passkey = document.getElementById("passkey").value;
+            let customNotes = document.getElementById("customNotes").value;
+            let fileInput = document.getElementById("fileInput");
+            let uploadStatus = document.getElementById("uploadStatus");
+            let tagsList = document.getElementById("tagsList");
+
+            if (!passkey || fileInput.files.length === 0) {
+                showMsg(uploadStatus, "error", "❌ Passkey aur files dono zaroori hain!");
+                return;
+            }
+
+            let formData = new FormData();
+            formData.append("passkey", passkey);
+            formData.append("notes", customNotes);
+            for (let i = 0; i < fileInput.files.length; i++) {
+                formData.append("files", fileInput.files[i]);
+            }
+
+            document.getElementById("uploadBtn").disabled = true;
+            showMsg(uploadStatus, "loading", "⏳ Processing files...");
+            tagsList.style.display = "none";
+
+            try {
+                let response = await fetch("/api/upload", { method: "POST", body: formData });
+                let result = await response.json();
+
+                if (response.ok) {
+                    showMsg(uploadStatus, "success", "🎉 " + result.message + " (Refreshing in 3s...)");
+                    let htmlList = "";
+                    result.results.forEach(file => {
+                        htmlList += `<li>✅ <b>${file.filename}</b> saved.</li>`;
+                    });
+                    tagsList.innerHTML = htmlList;
+                    tagsList.style.display = "block";
+                    setTimeout(() => window.location.reload(), 3000);
+                } else {
+                    showMsg(uploadStatus, "error", "❌ Error: " + result.error);
+                }
+            } catch (error) {
+                showMsg(uploadStatus, "error", "❌ Connection failed!");
+            }
+            document.getElementById("uploadBtn").disabled = false;
+        }
+
+        // --- SEARCH LOGIC ---
+        async function searchVault() {
+            let phone = document.getElementById("adminPhone").value;
+            let query = document.getElementById("searchQuery").value;
+            let responseArea = document.getElementById("searchResult");
+            let searchBtn = document.getElementById("searchBtn");
+
+            if (!phone || !query) {
+                alert("Mobile number aur sawal dono daaliye!");
+                return;
+            }
+
+            responseArea.style.display = "block";
+            responseArea.innerHTML = "<i>🔍 AI vault dhoondh raha hai...</i>";
+            searchBtn.disabled = true;
+
+            try {
+                let response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: query, phone_number: phone, session_id: "admin_search" })
+                });
+                let data = await response.json();
+                if (response.ok) {
+                    responseArea.innerHTML = data.reply; // Render HTML so download button works!
+                } else {
+                    responseArea.innerHTML = "<span style='color:red;'>❌ Error: " + data.reply + "</span>";
+                }
+            } catch (error) {
+                responseArea.innerHTML = "<span style='color:red;'>❌ Server Error!</span>";
+            }
+            searchBtn.disabled = false;
+        }
+
+        function showMsg(element, type, text) {
+            element.style.display = "block";
+            element.className = "status-box " + type;
+            element.innerText = text;
+        }
+    </script>
+</body>
+</html>

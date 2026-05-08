@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GMCP Admission Chatbot</title>
+    <style>
+        /* Ye design (CSS) ka hissa hai jo chatbot ko sundar banata hai */
+        #gmcp-widget-container {
+            position: fixed; bottom: 20px; right: 20px; z-index: 9999; font-family: Arial, sans-serif;
+        }
+        #gmcp-chat-bubble {
+            width: 60px; height: 60px; background-color: #0056b3; border-radius: 50%;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: transform 0.2s;
+        }
+        #gmcp-chat-bubble:hover { transform: scale(1.05); }
+        #gmcp-chat-bubble svg { fill: white; width: 30px; height: 30px; }
+        
+        #gmcp-chat-window {
+            display: none; width: 350px; height: 500px; background: #fff;
+            border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            flex-direction: column; overflow: hidden; position: absolute; bottom: 80px; right: 0;
+        }
+        #gmcp-chat-header {
+            background: #0056b3; color: white; padding: 15px; font-weight: bold;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        #gmcp-close-btn { cursor: pointer; font-size: 20px; }
+        
+        #gmcp-chat-messages {
+            flex: 1; padding: 15px; overflow-y: auto; background: #f9f9f9; display: flex; flex-direction: column; gap: 10px;
+        }
+        .gmcp-msg { padding: 10px 14px; border-radius: 15px; max-width: 80%; font-size: 14px; line-height: 1.4; }
+        .gmcp-msg.bot { background: #e9ecef; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .gmcp-msg.user { background: #0056b3; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        
+        #gmcp-chat-input-area {
+            display: flex; padding: 10px; background: #fff; border-top: 1px solid #ddd;
+        }
+        #gmcp-chat-input {
+            flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 20px; outline: none;
+        }
+        #gmcp-send-btn {
+            background: #0056b3; color: white; border: none; padding: 10px 15px;
+            margin-left: 10px; border-radius: 20px; cursor: pointer;
+        }
+        .gmcp-action-btns { display: flex; gap: 5px; padding: 0 10px 10px 10px; background: #fff; }
+        .gmcp-btn { flex: 1; padding: 8px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .gmcp-call { background: #28a745; color: white; }
+        .gmcp-wa { background: #25D366; color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="gmcp-widget-container">
+        <div id="gmcp-chat-window">
+            <div id="gmcp-chat-header">
+                <span>GMCP Admission Guide</span>
+                <span id="gmcp-close-btn">&times;</span>
+            </div>
+            <div id="gmcp-chat-messages">
+                <div class="gmcp-msg bot">Namaste! Main GMCP ka admission assistant hoon. Main aapki kya madad kar sakta hoon? (Fees, branch, ya admission process?)</div>
+            </div>
+            <div class="gmcp-action-btns">
+                <button class="gmcp-btn gmcp-call" onclick="window.open('tel:+919473000022')">📞 Call Now</button>
+                <button class="gmcp-btn gmcp-wa" onclick="window.open('https://wa.me/919473000022')">💬 WhatsApp</button>
+            </div>
+            <div id="gmcp-chat-input-area">
+                <input type="text" id="gmcp-chat-input" placeholder="Yahan type karein...">
+                <button id="gmcp-send-btn">Send</button>
+            </div>
+        </div>
+        <div id="gmcp-chat-bubble">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+        </div>
+    </div>
+
+    <script>
+        // DHYAN DEIN: Hum local testing ke liye 127.0.0.1 (localhost) use kar rahe hain
+        const BACKEND_URL = "http://127.0.0.1:5001/api/chat"; 
+        const sessionId = "session_" + Math.random().toString(36).substring(7);
+        
+        const bubble = document.getElementById('gmcp-chat-bubble');
+        const windowEl = document.getElementById('gmcp-chat-window');
+        const closeBtn = document.getElementById('gmcp-close-btn');
+        const input = document.getElementById('gmcp-chat-input');
+        const sendBtn = document.getElementById('gmcp-send-btn');
+        const messagesDiv = document.getElementById('gmcp-chat-messages');
+
+        // Chatbot ko open aur close karne ka code
+        bubble.addEventListener('click', () => { windowEl.style.display = 'flex'; bubble.style.display = 'none'; });
+        closeBtn.addEventListener('click', () => { windowEl.style.display = 'none'; bubble.style.display = 'flex'; });
+
+        function appendMessage(text, sender) {
+            const msg = document.createElement('div');
+            msg.className = `gmcp-msg ${sender}`;
+            msg.textContent = text;
+            messagesDiv.appendChild(msg);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const text = input.value.trim();
+            if (!text) return;
+            
+            appendMessage(text, 'user');
+            input.value = '';
+            
+            const typingMsg = document.createElement('div');
+            typingMsg.className = 'gmcp-msg bot';
+            typingMsg.textContent = 'Typing...';
+            messagesDiv.appendChild(typingMsg);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            try {
+                // Ye hissa aapke Python (app.py) se baat karta hai
+                const response = await fetch(BACKEND_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, session_id: sessionId })
+                });
+                const data = await response.json();
+                messagesDiv.removeChild(typingMsg);
+                appendMessage(data.reply, 'bot');
+            } catch (err) {
+                messagesDiv.removeChild(typingMsg);
+                appendMessage("Network error. Kripya backend server check karein (python app.py chal raha hai ya nahi).", 'bot');
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        input.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+    </script>
+</body>
+</html>

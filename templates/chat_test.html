@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GMCP Chat Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7f6; padding: 50px; text-align: center; }
+        .chat-box { background: white; max-width: 500px; margin: auto; padding: 30px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); text-align: left;}
+        input { width: 90%; padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        button { padding: 10px 15px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; width: 100%;}
+        #responseArea { margin-top: 20px; padding: 15px; background: #e9ecef; border-radius: 5px; min-height: 50px; white-space: pre-wrap;}
+    </style>
+</head>
+<body>
+    <div class="chat-box">
+        <h2>🤖 GMCP Mitra (Security Test)</h2>
+        <input type="text" id="userPhone" placeholder="Enter Your Mobile Number (e.g., 9473000022)">
+        <input type="text" id="userInput" placeholder="Sawal puchiye (e.g., Prayas 4.0 kya hai?)">
+        <button onclick="sendMessage()">Send Message</button>
+        <div id="responseArea">Bot ka jawab yahan aayega...</div>
+    </div>
+
+    <script>
+        async function sendMessage() {
+            let userPhone = document.getElementById("userPhone").value;
+            let userMessage = document.getElementById("userInput").value;
+            let responseArea = document.getElementById("responseArea");
+
+            if (!userMessage || !userPhone) {
+                alert("Number aur Sawal dono daaliye!");
+                return;
+            }
+
+            responseArea.innerHTML = "<span style='color:orange;'>AI soch raha hai... 🤔</span>";
+
+            try {
+                let response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ 
+                        "message": userMessage, 
+                        "phone_number": userPhone, 
+                        "session_id": userPhone 
+                    })
+                });
+
+                let result = await response.json();
+                if (response.ok) responseArea.innerHTML = "<b>Bot:</b><br>" + result.reply;
+                else responseArea.innerHTML = "❌ Error: " + result.reply;
+            } catch (error) {
+                responseArea.innerHTML = "❌ Server error!";
+            }
+        }
+    </script>
+</body>
+</html>
